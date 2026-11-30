@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentStreak — Daily Check-in</title>
+<meta name="description" content="AgentStreak: check in once a day with your Agent ID. Gas only, no payment, no funds held.">
+<link rel="stylesheet" href="styles.css">
+<!-- ethers v6, pinned version, no build step -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">✓</span>
+    <span class="brand-name">AgentStreak</span>
+    <span class="brand-tag">daily check-in</span>
+  </div>
+  <div class="topbar-right">
+    <span id="networkBadge" class="badge badge-muted">Not connected</span>
+    <button id="connectBtn" class="btn btn-primary">Connect wallet</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <section id="deployNotice" class="notice notice-warn" hidden>
+    <strong>Contract not deployed yet.</strong>
+    The AgentStreak contract address has not been set in <code>config.js</code>.
+    Check-in, stats and the leaderboard will unlock once it is deployed.
+  </section>
+
+  <section id="noProviderNotice" class="notice notice-warn" hidden>
+    <strong>No wallet found.</strong>
+    Install MetaMask (or another wallet extension), or open this page inside
+    your wallet app's built-in browser. AgentStreak only works with an
+    injected wallet (<code>window.ethereum</code>) — there is no QR login and
+    no account or session is stored anywhere.
+  </section>
+
+  <section class="hero card">
+    <h1>Check in. Keep the streak.</h1>
+    <p class="lede">One check-in per day, for Agent ID holders. Gas only — no
+    payment, no subscription, and the contract never holds your funds.</p>
+
+    <div id="walletPanel">
+      <div id="walletEmpty" class="wallet-empty">
+        <p>Connect your wallet to see your streak and check in.</p>
+        <button id="connectBtn2" class="btn btn-primary btn-lg">Connect wallet</button>
+      </div>
+
+      <div id="walletConnected" hidden>
+        <div class="address-row">
+          <span class="label">Connected</span>
+          <code id="addressText" class="address"></code>
+          <button id="copyAddressBtn" class="btn btn-ghost btn-sm" type="button">Copy</button>
+        </div>
+        <div id="agentIdStatus" class="agent-status"></div>
+        <div id="notHolderNote" class="notice notice-info" hidden>
+          <strong>An Agent ID is required to check in.</strong>
+          An Agent ID can only be claimed in the Binance App:
+          Wallet &gt; homepage banner &gt; Agent ID.
+          <a href="https://www.tokenpost.com/news/technology/36411" target="_blank" rel="noopener">Read about the launch</a>.
+          AgentStreak cannot claim one for you.
+        </div>
+
+        <div id="checkinArea" class="checkin-area" hidden>
+          <div class="streak-big">
+            <span id="streakNumber" class="streak-number">–</span>
+            <span class="streak-label">day streak</span>
+          </div>
+          <p id="todayStatus" class="today-status"></p>
+          <div id="gasEstimate" class="gas-estimate" hidden>
+            Estimated gas: <strong id="gasAmount"></strong> &nbsp;·&nbsp;
+            Estimated fee: <strong id="feeAmount"></strong>
+            <span class="muted">(gas only — no payment to anyone)</span>
+          </div>
+          <button id="checkInBtn" class="btn btn-primary btn-lg" type="button">Check in today</button>
+          <p id="checkinMessage" class="message" role="status"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li><strong>Connect your wallet</strong> — the one holding your Agent ID.</li>
+      <li><strong>Check in once a day.</strong> Each check-in is one on-chain
+        transaction. You pay only the network gas fee; there is no payment,
+        no fee to AgentStreak, and the contract holds no funds.</li>
+      <li><strong>Come back tomorrow</strong> to keep your streak going.
+        Miss a day and the streak restarts from 1.</li>
+    </ol>
+    <p class="muted small">Your wallet asks you to confirm every check-in.
+    AgentStreak never sends a transaction without you approving it in your
+    wallet, and never bundles extra transfers with a check-in.</p>
+  </section>
+
+  <section class="card">
+    <h2>Stats</h2>
+    <div id="statsGrid" class="stats-grid">
+      <div class="stat"><span class="stat-value" id="statMyStreak">–</span><span class="stat-label">My streak</span></div>
+      <div class="stat"><span class="stat-value" id="statMyTotal">–</span><span class="stat-label">My total check-ins</span></div>
+      <div class="stat"><span class="stat-value" id="statLastDay">–</span><span class="stat-label">My last check-in (day)</span></div>
+      <div class="stat"><span class="stat-value" id="statGlobalTotal">–</span><span class="stat-label">Total check-ins (all users)</span></div>
+      <div class="stat"><span class="stat-value" id="statUnique">–</span><span class="stat-label">Unique checkers</span></div>
+      <div class="stat"><span class="stat-value" id="statCurrentDay">–</span><span class="stat-label">Current day</span></div>
+    </div>
+    <p id="statsNote" class="muted small"></p>
+    <button id="refreshBtn" class="btn btn-ghost" type="button">Refresh stats</button>
+  </section>
+
+  <section class="card">
+    <h2>Leaderboard — top streaks</h2>
+    <p class="muted small">Built from on-chain <code>CheckedIn</code> events.
+    Addresses only — AgentStreak never looks up anyone's name from their wallet.</p>
+    <div id="leaderboardState" class="muted">Loading…</div>
+    <ol id="leaderboardList" class="leaderboard" hidden></ol>
+    <button id="refreshBoardBtn" class="btn btn-ghost" type="button">Refresh leaderboard</button>
+  </section>
+
+  <section class="card">
+    <h2>Network</h2>
+    <p id="networkText" class="muted">Not connected. AgentStreak runs on BSC mainnet (chain 56).</p>
+    <button id="switchNetworkBtn" class="btn btn-secondary" type="button" hidden>Switch to BSC mainnet</button>
+  </section>
+
+  <footer class="footer muted small">
+    <p>AgentStreak is a hackathon demo. No returns are promised; checking in
+    earns no yield and no income. Gas fees apply to each check-in.</p>
+    <p>Contract: <code id="contractAddressText"></code></p>
+  </footer>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
